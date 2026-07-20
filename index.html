@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jogo de Damas Helênio</title>
+    <style>
+        :root {
+            --ouro: linear-gradient(135deg, #BF953F 0%, #FCF6BA 25%, #B38728 50%, #FBF5B7 75%, #AA771C 100%);
+            --dourado: #D4AF37;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 15px 10px;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: radial-gradient(ellipse at top, #1f1f1f 0%, #050505 100%);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        h1 {
+            background: var(--ouro);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: clamp(1.5rem, 5vw, 2.7rem);
+            margin: 5px 0 12px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 900;
+            filter: drop-shadow(0 3px 6px rgba(0,0,0,.9));
+        }
+        .barra {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+            background: rgba(25,25,25,.9);
+            padding: 10px 18px;
+            border-radius: 30px;
+            border: 1px solid rgba(191,149,63,.4);
+            margin-bottom: 12px;
+        }
+        label { font-weight: 700; color: #e0e0e0; }
+        select, button {
+            padding: 7px 14px;
+            border-radius: 20px;
+            border: 1.5px solid var(--dourado);
+            background: #111;
+            color: #fff;
+            cursor: pointer;
+            font-weight: 700;
+            transition: all .2s;
+        }
+        button:hover { background: var(--ouro); color: #000; transform: translateY(-1px); }
+        #vez {
+            font-size: .95rem;
+            font-weight: 600;
+            padding: 6px 16px;
+            border-radius: 20px;
+            background: rgba(30,30,30,.8);
+            border: 1px solid rgba(212,175,55,.3);
+            margin-bottom: 10px;
+            min-height: 34px;
+        }
+        #vez.humano { color: #ff5252; border-color: rgba(229,57,53,.5); }
+        #vez.maquina { color: #e0e0e0; border-color: rgba(250,250,250,.5); }
+        .placar {
+            display: flex;
+            gap: 15px;
+            width: 100%;
+            max-width: 440px;
+            margin-bottom: 15px;
+        }
+        .placar > div {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            background: linear-gradient(145deg, #1e1e1e, #141414);
+            border-bottom: 4px solid #444;
+            font-weight: 700;
+        }
+        .placar .h { border-bottom-color: #e53935; }
+        .placar .m { border-bottom-color: #fafafa; }
+        .placar span {
+            display: block;
+            font-size: clamp(1.3rem, 4vw, 1.8rem);
+            background: var(--ouro);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 900;
+        }
+        #moldura {
+            padding: 10px;
+            background: linear-gradient(135deg, #3d2e0c 0%, #0a0a0a 100%);
+            border-radius: 14px;
+            border: 3px solid;
+            border-image: var(--ouro) 1;
+            box-shadow: 0 15px 45px rgba(0,0,0,.9);
+        }
+        #tabuleiro {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: min(92vw, 520px);
+            height: min(92vw, 520px);
+            background-image:
+                url('https://i.ibb.co/FLrtCf29/damas.jpg'),
+                linear-gradient(135deg, #8B4513, #654321, #A0522D, #8B4513);
+            background-size: cover;
+            background-position: center;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        @media (min-width: 600px) { #tabuleiro { width: 520px; height: 520px; } }
+        .casa {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            user-select: none;
+        }
+        .casa.escura { background: rgba(50,25,8,.55); }
+        .casa.clara { background: rgba(240,210,160,.3); }
+        .casa.selecionada { background: rgba(255,215,0,.55) !important; box-shadow: inset 0 0 18px rgba(255,215,0,.7); }
+        .casa.pode::after {
+            content: '';
+            width: 32%; height: 32%;
+            background: radial-gradient(circle, #00e676, #00a152);
+            border-radius: 50%;
+            position: absolute;
+            box-shadow: 0 0 12px #00e676;
+            animation: pulsar 1.2s infinite;
+        }
+        .casa.captura::after {
+            content: '';
+            width: 88%; height: 88%;
+            border: 3px solid #ff1744;
+            border-radius: 50%;
+            position: absolute;
+            box-shadow: 0 0 15px rgba(255,23,68,.7);
+            animation: pulsar 1s infinite;
+        }
+        @keyframes pulsar {
+            0%,100% { transform: scale(1); opacity: .8; }
+            50% { transform: scale(1.12); opacity: 1; }
+        }
+        .peca {
+            width: 78%; height: 78%;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid rgba(0,0,0,.4);
+            box-shadow:
+                inset -4px -4px 10px rgba(0,0,0,.6),
+                inset 3px 3px 8px rgba(255,255,255,.25),
+                0 4px 8px rgba(0,0,0,.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform .15s;
+        }
+        .peca:hover { transform: scale(1.06); }
+        .peca:active { transform: scale(.93); }
+        .peca.H { background: radial-gradient(circle at 30% 30%, #ff6b6b, #c62828 55%, #8e0000); border-color: #ff8a80; }
+        .peca.M { background: radial-gradient(circle at 30% 30%, #fff, #bdbdbd 55%, #616161); border-color: #f5f5f5; }
+        .peca.D::before {
+            content: '♛';
+            font-size: clamp(1.1rem, 4vw, 1.7rem);
+            background: var(--ouro);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 900;
+            filter: drop-shadow(0 1px 2px rgba(0,0,0,.9));
+        }
+        .modal {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,.92);
+            justify-content: center; align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(6px);
+        }
+        .modal .caixa {
+            background: linear-gradient(145deg, #1f1f1f, #121212);
+            padding: 30px 35px;
+            border-radius: 18px;
+            text-align: center;
+            border: 2.5px solid;
+            border-image: var(--ouro) 1;
+            max-width: 92%;
+            animation: aparecer .4s cubic-bezier(.34,1.56,.64,1);
+        }
+        @keyframes aparecer { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal h2 {
+            font-size: clamp(1.5rem, 6vw, 2.2rem);
+            margin: 0 0 10px;
+            background: var(--ouro);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+        }
+        .modal p { color: #ccc; margin: 0 0 20px; }
+        .rodape { margin-top: 15px; font-size: .75rem; color: #777; }
+    </style>
+</head>
+<body>
+
+<h1>✦ Jogo de Damas Helênio ✦</h1>
+
+<div class="barra">
+    <label for="nivel">Nível:</label>
+    <select id="nivel">
+        <option value="1">1 - Iniciante</option>
+        <option value="2">2 - Fácil</option>
+        <option value="3" selected>3 - Médio</option>
+        <option value="4">4 - Difícil</option>
+        <option value="5">5 - Mestre</option>
+    </select>
+    <button id="somBtn">🔊 Som: Ligado</button>
+    <button id="reiniciar">🔄 Reiniciar</button>
+</div>
+
+<div id="vez" class="humano">🎯 Sua vez (Vermelho)</div>
+
+<div class="placar">
+    <div class="h">Humano <span id="pH">0</span></div>
+    <div class="m">Máquina <span id="pM">0</span></div>
+</div>
+
+<div id="moldura"><div id="tabuleiro"></div></div>
+<div class="rodape">Captura obrigatória • Damas andam nas 4 diagonais</div>
+
+<div class="modal" id="modal">
+    <div class="caixa">
+        <h2 id="titulo">🏆 Fim de Jogo</h2>
+        <p id="texto">Resultado</p>
+        <button id="novamente">Jogar Novamente</button>
+    </div>
+</div>
+
+<script>
+// ============================================================
+//   DAMAS HELÊNIO - VERSÃO À PROVA DE TRAVAMENTO + SONS
+// ============================================================
+const H = 1, M = 2; // Humano = Vermelho, Máquina = Branco
+let T, sel, opcoes, turno, temCap, acabou, cadeia, somLigado = true;
+let watchdogIA = null; // Timer de segurança para IA
+
+const tab = document.getElementById('tabuleiro');
+const nivelEl = document.getElementById('nivel');
+const vezEl = document.getElementById('vez');
+const pH = document.getElementById('pH'), pM = document.getElementById('pM');
+const modal = document.getElementById('modal');
+const titulo = document.getElementById('titulo'), texto = document.getElementById('texto');
+const somBtn = document.getElementById('somBtn');
+
+document.getElementById('reiniciar').onclick = iniciar;
+document.getElementById('novamente').onclick = () => { modal.style.display='none'; iniciar(); };
+somBtn.onclick = () => { somLigado = !somLigado; somBtn.textContent = somLigado ? '🔊 Som: Ligado' : '🔇 Som: Desligado'; };
+
+// ============== 🔊 SISTEMA DE SONS (Web Audio - sem arquivos) ==============
+let AC;
+function audio() { if (!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); return AC; }
+function som(tipo) {
+    if (!somLigado) return;
+    try {
+        const ctx = audio();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        const agora = ctx.currentTime;
+        
+        switch(tipo) {
+            case 'mover':
+                o.type = 'sine'; o.frequency.setValueAtTime(520, agora);
+                o.frequency.exponentialRampToValueAtTime(380, agora+0.08);
+                g.gain.setValueAtTime(0.18, agora); g.gain.exponentialRampToValueAtTime(0.001, agora+0.1);
+                o.start(agora); o.stop(agora+0.12); break;
+            case 'capturar':
+                o.type = 'square'; o.frequency.setValueAtTime(220, agora);
+                o.frequency.exponentialRampToValueAtTime(80, agora+0.15);
+                g.gain.setValueAtTime(0.22, agora); g.gain.exponentialRampToValueAtTime(0.001, agora+0.18);
+                o.start(agora); o.stop(agora+0.2); break;
+            case 'dama':
+                o.type = 'triangle';
+                o.frequency.setValueAtTime(523, agora);
+                o.frequency.setValueAtTime(659, agora+0.08);
+                o.frequency.setValueAtTime(784, agora+0.16);
+                g.gain.setValueAtTime(0.2, agora); g.gain.exponentialRampToValueAtTime(0.001, agora+0.35);
+                o.start(agora); o.stop(agora+0.38); break;
+            case 'vitoria':
+                [523,659,784,1047].forEach((f,i)=>{
+                    const oo=ctx.createOscillator(), gg=ctx.createGain();
+                    oo.connect(gg); gg.connect(ctx.destination);
+                    oo.type='triangle'; oo.frequency.value=f;
+                    gg.gain.setValueAtTime(0,agora+i*0.12);
+                    gg.gain.linearRampToValueAtTime(0.2,agora+i*0.12+0.02);
+                    gg.gain.exponentialRampToValueAtTime(0.001,agora+i*0.12+0.25);
+                    oo.start(agora+i*0.12); oo.stop(agora+i*0.12+0.28);
+                }); break;
+            case 'derrota':
+                [400,350,300,200].forEach((f,i)=>{
+                    const oo=ctx.createOscillator(), gg=ctx.createGain();
+                    oo.connect(gg); gg.connect(ctx.destination);
+                    oo.type='sawtooth'; oo.frequency.value=f;
+                    gg.gain.setValueAtTime(0,agora+i*0.15);
+                    gg.gain.linearRampToValueAtTime(0.15,agora+i*0.15+0.02);
+                    gg.gain.exponentialRampToValueAtTime(0.001,agora+i*0.15+0.3);
+                    oo.start(agora+i*0.15); oo.stop(agora+i*0.15+0.32);
+                }); break;
+        }
+    } catch(e){}
+}
+
+// ============== 🎮 INÍCIO DO JOGO ==============
+function iniciar() {
+    T = Array(8).fill().map(()=>Array(8).fill(0));
+    // 12 peças da MÁQUINA (topo, linhas 0,1,2)
+    for (let r=0;r<3;r++) for (let c=0;c<8;c++) if ((r+c)%2===1) T[r][c] = {j:M, d:false};
+    // 12 peças do HUMANO (base, linhas 5,6,7)
+    for (let r=5;r<8;r++) for (let c=0;c<8;c++) if ((r+c)%2===1) T[r][c] = {j:H, d:false};
+    
+    turno = H; sel = null; opcoes = []; cadeia = null; acabou = false;
+    verificaCapturaObrigatoria();
+    desenha();
+    mostraVez();
+    console.log('✅ Jogo iniciado!');
+}
+
+// ============== 🎨 RENDERIZAÇÃO ==============
+function desenha() {
+    tab.innerHTML = '';
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        const casa = document.createElement('div');
+        casa.className = 'casa ' + ((r+c)%2 ? 'escura' : 'clara');
+        if (sel && sel.r===r && sel.c===c) casa.classList.add('selecionada');
+        const mv = opcoes.find(x => x.r===r && x.c===c);
+        if (mv) casa.classList.add(mv.cap ? 'captura' : 'pode');
+        
+        const peca = T[r][c];
+        if (peca) {
+            const p = document.createElement('div');
+            p.className = 'peca ' + (peca.j===H?'H':'M') + (peca.d?' D':'');
+            p.onclick = e => { e.stopPropagation(); if(!acabou && turno===H) cliquePeca(r,c); };
+            casa.appendChild(p);
+        }
+        casa.onclick = () => { if(!acabou && turno===H) cliqueCasa(r,c); };
+        tab.appendChild(casa);
+    }
+    atualizaPlacar();
+}
+
+function atualizaPlacar() {
+    let h=0, m=0;
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        if (T[r][c]) T[r][c].j===H ? h++ : m++;
+    }
+    pH.textContent = 12 - m; // Peças que HUMANO capturou
+    pM.textContent = 12 - h; // Peças que MÁQUINA capturou
+    if (h===0) fim(false, "Acabaram suas peças!");
+    if (m===0) fim(true, "Capturou todas as peças inimigas!");
+}
+
+function mostraVez() {
+    vezEl.className = turno===H ? 'humano' : 'maquina';
+    vezEl.textContent = (turno===H ? '🎯 Sua vez (Vermelho)' : '🤖 Vez da Máquina...') +
+                        (temCap && turno===H ? ' ⚠️ CAPTURE!' : '');
+}
+
+// ============== 📜 REGRAS DO JOGO ==============
+function dentro(r,c) { return r>=0 && r<8 && c>=0 && c<8; }
+
+function direcoes(p) {
+    if (p.d) return [[-1,-1],[-1,1],[1,-1],[1,1]]; // Dama: 4 diagonais
+    return p.j===H ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]]; // Peça comum: só frente
+}
+
+function movSimples(r,c) {
+    const p=T[r][c], res=[];
+    for (const [dr,dc] of direcoes(p)) {
+        const nr=r+dr, nc=c+dc;
+        if (dentro(nr,nc) && !T[nr][nc]) res.push({r:nr,c:nc,cap:false});
+    }
+    return res;
+}
+
+function movCaptura(r,c) {
+    const p=T[r][c], res=[];
+    for (const [dr,dc] of direcoes(p)) {
+        const ir=r+dr, ic=c+dc; // Casa do inimigo
+        const drr=r+2*dr, dcc=c+2*dc; // Casa de destino
+        if (dentro(drr,dcc) && T[ir]?.[ic] && T[ir][ic].j!==p.j && !T[drr][dcc]) {
+            res.push({r:drr,c:dcc,cap:true,ir,ic});
+        }
+    }
+    return res;
+}
+
+function movimentosPeca(r,c) {
+    const cap = movCaptura(r,c);
+    return cap.length ? cap : movSimples(r,c);
+}
+
+function todosMovimentos(jogador) {
+    const caps=[], norms=[];
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        if (T[r][c]?.j !== jogador) continue;
+        const cp = movCaptura(r,c);
+        if (cp.length) cp.forEach(m => caps.push({fr:r,fc:c,...m}));
+        else movSimples(r,c).forEach(m => norms.push({fr:r,fc:c,...m}));
+    }
+    return caps.length ? caps : norms; // Captura é OBRIGATÓRIA
+}
+
+function verificaCapturaObrigatoria() {
+    temCap = false;
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        if (T[r][c]?.j===turno && movCaptura(r,c).length) { temCap = true; return; }
+    }
+}
+
+function executa(fr,fc,tr,tc,cap) {
+    const p = T[fr][fc];
+    T[tr][tc] = p;
+    T[fr][fc] = 0;
+    let virouDama = false;
+    if (p.j===H && tr===0 && !p.d) { p.d = true; virouDama = true; }
+    if (p.j===M && tr===7 && !p.d) { p.d = true; virouDama = true; }
+    if (cap) T[(fr+tr)/2][(fc+tc)/2] = 0;
+    
+    // 🔊 Sons
+    if (cap) som('capturar'); else som('mover');
+    if (virouDama) setTimeout(()=>som('dama'),120);
+}
+
+// ============== 👆 CLIQUES DO JOGADOR ==============
+function cliquePeca(r,c) {
+    if (T[r][c].j !== H) return;
+    // Se está em cadeia de captura, SÓ essa peça pode jogar
+    if (cadeia) {
+        if (cadeia.r===r && cadeia.c===c) {
+            sel = {r,c}; opcoes = movCaptura(r,c); desenha();
+        }
+        return;
+    }
+    const caps = movCaptura(r,c);
+    if (temCap && !caps.length) return; // Tem que capturar!
+    sel = {r,c};
+    opcoes = caps.length ? caps : movSimples(r,c);
+    desenha();
+}
+
+function cliqueCasa(r,c) {
+    if (!sel) return;
+    const mv = opcoes.find(x => x.r===r && x.c===c);
+    if (!mv) return;
+    
+    // Executa movimento do HUMANO
+    executa(sel.r, sel.c, r, c, mv.cap);
+    
+    // Verifica CAPTURA MÚLTIPLA
+    if (mv.cap) {
+        const mais = movCaptura(r,c);
+        if (mais.length) {
+            cadeia = {r,c};
+            sel = {r,c};
+            opcoes = mais;
+            desenha();
+            return; // Continua jogando o mesmo humano
+        }
+    }
+    
+    // ==========================================
+    //   ✅ FIM DA JOGADA HUMANO → CHAMA IA
+    // ==========================================
+    sel = null; opcoes = []; cadeia = null;
+    turno = M;
+    verificaCapturaObrigatoria();
+    desenha();
+    mostraVez();
+    
+    // 🔑 CHAMADA OBRIGATÓRIA DA IA (sem condições que podem falhar)
+    console.log('➡️  Humano jogou, chamando IA...');
+    agendarIA();
+}
+
+// ============== 🤖 INTELIGÊNCIA ARTIFICIAL (À PROVA DE FALHA) ==============
+function agendarIA() {
+    // Cancela qualquer watchdog anterior
+    if (watchdogIA) clearTimeout(watchdogIA);
+    
+    // ⏱️ WATCHDOG DE SEGURANÇA: se IA não jogar em 1200ms, força jogada aleatória
+    watchdogIA = setTimeout(() => {
+        console.warn('⏰ TIMEOUT: IA demorou muito, jogada aleatória forçada!');
+        jogadaAleatoria();
+    }, 1200);
+    
+    // Agenda a IA para executar (deixa o navegador respirar)
+    setTimeout(() => {
+        try {
+            jogadaIA();
+        } catch (e) {
+            console.error('💥 ERRO na IA:', e);
+            jogadaAleatoria(); // Fallback absoluto
+        }
+    }, 350);
+}
+
+function jogadaAleatoria() {
+    if (acabou) return;
+    const mvs = todosMovimentos(M);
+    if (!mvs.length) { clearTimeout(watchdogIA); fim(true,"IA sem movimentos!"); return; }
+    const mv = mvs[Math.floor(Math.random()*mvs.length)];
+    executarIA(mv);
+}
+
+function jogadaIA() {
+    if (acabou) return;
+    const mvs = todosMovimentos(M);
+    if (!mvs.length) { clearTimeout(watchdogIA); fim(true,"IA sem movimentos!"); return; }
+    
+    const nivel = parseInt(nivelEl.value);
+    let escolhida;
+    
+    // Níveis baixos: sempre rápido
+    if (nivel === 1) {
+        escolhida = mvs[Math.floor(Math.random()*mvs.length)];
+    }
+    else if (nivel === 2) {
+        // 50% aleatório, 50% melhor jogada imediata
+        escolhida = Math.random() < 0.5 
+            ? mvs[Math.floor(Math.random()*mvs.length)]
+            : melhorJogadaRapida(mvs);
+    }
+    else if (nivel === 3) {
+        escolhida = melhorJogadaRapida(mvs);
+    }
+    else {
+        // Níveis 4 e 5: usa busca (com profundidade baixa para não travar)
+        const prof = nivel === 4 ? 3 : 4;
+        escolhida = buscaMelhorJogada(mvs, prof);
+        if (!escolhida) escolhida = melhorJogadaRapida(mvs);
+    }
+    
+    if (!escolhida) escolhida = mvs[0]; // Último fallback
+    console.log('🤖 IA jogando nível', nivel, '→', escolhida);
+    executarIA(escolhida);
+}
+
+function melhorJogadaRapida(mvs) {
+    // Heurística simples: CAPTURA > avanço > centro > borda
+    let melhor = mvs[0], melhorNota = -9999;
+    for (const mv of mvs) {
+        let nota = 0;
+        if (mv.cap) nota += 100;
+        const p = T[mv.fr][mv.fc];
+        if (!p.d) {
+            // Incentiva chegar na dama
+            nota += p.j===M ? mv.r * 5 : (7-mv.r) * 5;
+        } else {
+            nota += 20; // Já ser dama é bom
+        }
+        // Centro é melhor
+        nota += 5 - Math.abs(3.5-mv.c);
+        // Captura múltipla?
+        const copia = copiaTab();
+        aplicaCopia(copia, mv);
+        if (T[mv.r]?.[mv.c]?.d) {} // Dama já contou
+        // Se após jogar ainda tem captura, bônus
+        const depois = movCapturaEm(copia, mv.r, mv.c, M);
+        if (depois.length && mv.cap) nota += 50;
+        if (nota > melhorNota) { melhorNota = nota; melhor = mv; }
+    }
+    return melhor;
+}
+
+function buscaMelhorJogada(mvs, prof) {
+    try {
+        let melhor = mvs[0], melhorV = -Infinity;
+        // Ordena: capturas primeiro (mais chance de poda)
+        mvs.sort((a,b)=>b.cap-a.cap);
+        for (const mv of mvs) {
+            const copia = copiaTab();
+            aplicaCopia(copia, mv);
+            const v = minimax(copia, prof-1, -Infinity, Infinity, false);
+            if (v > melhorV) { melhorV = v; melhor = mv; }
+        }
+        return melhor;
+    } catch(e) { return null; }
+}
+
+function minimax(tab, prof, a, b, max) {
+    if (prof === 0) return avalia(tab);
+    const jog = max ? M : H;
+    const mvs = todosMovEm(tab, jog);
+    if (!mvs.length) return max ? -9999 : 9999;
+    mvs.sort((x,y)=>y.cap-x.cap);
+    
+    if (max) {
+        let mx = -Infinity;
+        for (const mv of mvs) {
+            const n = copiaTabEm(tab); aplicaCopia(n,mv);
+            const v = minimax(n, prof-1, a, b, false);
+            if (v>mx) mx=v;
+            a = Math.max(a,v); if (b<=a) break;
+        }
+        return mx;
+    } else {
+        let mn = Infinity;
+        for (const mv of mvs) {
+            const n = copiaTabEm(tab); aplicaCopia(n,mv);
+            const v = minimax(n, prof-1, a, b, true);
+            if (v<mn) mn=v;
+            b = Math.min(b,v); if (b<=a) break;
+        }
+        return mn;
+    }
+}
+
+function avalia(t) {
+    let s=0;
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        const p = t[r][c]; if (!p) continue;
+        let v = p.d ? 5 : 1;
+        if (!p.d) v += (p.j===M ? r : 7-r) * 0.1;
+        else v += (7 - Math.abs(3.5-r)-Math.abs(3.5-c)) * 0.05;
+        if (c===0||c===7) v += 0.15;
+        s += p.j===M ? v : -v;
+    }
+    return s;
+}
+
+// --- Funções auxiliares para cópia (não afetam o tabuleiro real) ---
+function copiaTab() { return T.map(l=>l.map(p=>p?{...p}:0)); }
+function copiaTabEm(t) { return t.map(l=>l.map(p=>p?{...p}:0)); }
+function aplicaCopia(t,m) {
+    const p = t[m.fr][m.fc];
+    t[m.r][m.c] = p; t[m.fr][m.fc] = 0;
+    if (p.j===M && m.r===7) p.d = true;
+    if (p.j===H && m.r===0) p.d = true;
+    if (m.cap) t[(m.fr+m.r)/2][(m.fc+m.c)/2] = 0;
+}
+function movCapturaEm(t,r,c,j) {
+    const p=t[r][c]; if(!p) return [];
+    const res=[], dirs=p.d?[[-1,-1],[-1,1],[1,-1],[1,1]]:(j===H?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]);
+    for (const [dr,dc] of dirs) {
+        const ir=r+dr,ic=c+dc,drr=r+2*dr,dcc=c+2*dc;
+        if (drr>=0&&drr<8&&dcc>=0&&dcc<8 && t[ir]?.[ic] && t[ir][ic].j!==j && !t[drr][dcc])
+            res.push({r:drr,c:dcc});
+    }
+    return res;
+}
+function todosMovEm(t,jog) {
+    const caps=[],norms=[];
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+        if (t[r][c]?.j!==jog) continue;
+        const cp = movCapturaEm(t,r,c,jog);
+        if (cp.length) cp.forEach(m=>caps.push({fr:r,fc:c,...m,cap:true}));
+        else {
+            const p=t[r][c];
+            const dirs=p.d?[[-1,-1],[-1,1],[1,-1],[1,1]]:(jog===H?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]);
+            for (const [dr,dc] of dirs) {
+                const nr=r+dr,nc=c+dc;
+                if (nr>=0&&nr<8&&nc>=0&&nc<8&&!t[nr][nc]) norms.push({fr:r,fc:c,r:nr,c:nc,cap:false});
+            }
+        }
+    }
+    return caps.length?caps:norms;
+}
+
+// --- Executa a jogada ESCOLHIDA pela IA ---
+function executarIA(mv) {
+    clearTimeout(watchdogIA); // Cancela o timer de segurança
+    if (acabou) return;
+    
+    executa(mv.fr, mv.fc, mv.r, mv.c, mv.cap);
+    desenha();
+    
+    // Captura MÚLTIPLA da IA
+    if (mv.cap) {
+        const extra = movCaptura(mv.r, mv.c);
+        if (extra.length) {
+            setTimeout(() => {
+                const seg = extra.map(x => ({fr:mv.r, fc:mv.c, ...x}));
+                const nivel = parseInt(nivelEl.value);
+                const nxt = nivel<=2 ? seg[Math.floor(Math.random()*seg.length)] : seg[0];
+                executa(nxt.fr, nxt.fc, nxt.r, nxt.c, true);
+                desenha();
+                const ainda = movCaptura(nxt.r, nxt.c);
+                if (ainda.length) {
+                    mv.r = nxt.r; mv.c = nxt.c;
+                    setTimeout(()=>executarIA({...mv, r:ainda[0].r, c:ainda[0].c, cap:true, ir:ainda[0].ir, ic:ainda[0].ic}), 300);
+                    return;
+                }
+                passarVezHumano();
+            }, 320);
+            return;
+        }
+    }
+    
+    passarVezHumano();
+}
+
+function passarVezHumano() {
+    turno = H;
+    sel = null; opcoes = []; cadeia = null;
+    verificaCapturaObrigatoria();
+    desenha();
+    mostraVez();
+    
+    const temMov = todosMovimentos(H).length;
+    if (!temMov) fim(false, "Você ficou sem movimentos!");
+    console.log('⬅️  IA jogou, vez do humano.');
+}
+
+// ============== 🏁 FIM DE JOGO ==============
+function fim(ganhou, msg) {
+    if (acabou) return;
+    acabou = true;
+    clearTimeout(watchdogIA);
+    titulo.textContent = ganhou ? '🏆 VOCÊ VENCEU!' : '💀 MÁQUINA VENCEU';
+    texto.innerHTML = msg + '<br><br>' + (ganhou ? 'Excelente jogo!' : 'Tente novamente em um nível mais baixo!');
+    som(ganhou ? 'vitoria' : 'derrota');
+    setTimeout(() => modal.style.display = 'flex', 500);
+}
+
+// ============== 🚀 COMEÇA TUDO! ==============
+iniciar();
+</script>
+</body>
+</html>
